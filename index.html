@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>جرد الأصول والمعدات</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2897/2897785.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass {
+      background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    .chip-active {
+      background-color: #2563eb !important;
+      color: #ffffff !important;
+      border-color: #3b82f6 !important;
+    }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-card { break-inside: avoid; border: 1px solid #cbd5e1; margin-bottom: 12px; padding: 8px; border-radius: 8px; }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 glass px-4 py-3 flex items-center justify-between no-print">
+    <div>
+      <h1 class="text-lg font-extrabold text-white flex items-center gap-2">
+        <span>📦</span> جرد الأصول والمعدات
+      </h1>
+      <p class="text-xs text-slate-400" id="headerStats">0 أصل • 0 براند</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="px-2 py-1 rounded-md bg-emerald-900/50 border border-emerald-700/50 text-[10px] font-bold text-emerald-300" title="قاعدة بيانات بسعة ضخمة">DB ∞</span>
+      <button onclick="openManageModal()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-slate-100">
+        إدارة
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4 no-print">
+
+    <!-- Quick Action / Export Bar -->
+    <section class="glass rounded-2xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <button onclick="exportExcelWithImages()" class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+        <span>📊</span> إكسيل بالصور
+      </button>
+      <button onclick="exportPDF()" class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">
+        <span>📄</span> تصدير PDF
+      </button>
+      <button onclick="exportJSON()" class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+        <span>💾</span> نسخة JSON
+      </button>
+      <label class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer">
+        <span>📥</span> دمج JSON
+        <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="handleImportJSON(event)" />
+      </label>
+    </section>
+
+    <!-- Add Asset Form -->
+    <section class="glass rounded-2xl p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-blue-400">تسجيل أصل جديد</h2>
+        <span class="text-[11px] text-slate-400">IndexedDB + تعرف ذكي بالصورة</span>
+      </div>
+
+      <!-- Brand / Location Selector -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-slate-300">البراند / المكان</label>
+          <button type="button" onclick="promptAddBrand()" class="text-xs font-bold text-blue-400 hover:text-blue-300">+ إضافة براند</button>
+        </div>
+        <div id="brandChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Section / Room Selector -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-slate-300">القسم / الغرفة</label>
+          <button type="button" onclick="promptAddSection()" class="text-xs font-bold text-blue-400 hover:text-blue-300">+ إضافة قسم</button>
+        </div>
+        <div id="sectionChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Camera / Photo Capture (Main Asset Image) -->
+      <div class="space-y-2">
+        <label class="text-xs font-bold text-slate-300">1. صورة الأصل / الجهاز</label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex flex-col items-center justify-center gap-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm cursor-pointer active:scale-[0.98] transition">
+            <span class="text-xl">📸</span>
+            <span>تصوير بالكاميرا</span>
+            <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelect(event)" />
+          </label>
+          <label class="flex flex-col items-center justify-center gap-1 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold text-sm cursor-pointer active:scale-[0.98] transition">
+            <span class="text-xl">🖼️</span>
+            <span>من المعرض</span>
+            <input type="file" id="galleryInput" accept="image/*" class="hidden" onchange="handleImageSelect(event)" />
+          </label>
+        </div>
+
+        <div id="previewContainer" class="hidden space-y-2">
+          <div class="relative rounded-xl overflow-hidden border border-slate-600 bg-slate-900">
+            <img id="imagePreview" src="" alt="معاينة الصورة" class="w-full max-h-64 object-contain mx-auto" />
+            <button type="button" onclick="clearImage()" class="absolute top-2 left-2 w-8 h-8 rounded-full bg-black/70 text-white font-bold flex items-center justify-center">✕</button>
+          </div>
+          <button type="button" id="aiIdentifyBtn" onclick="identifyAssetWithAI()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-l from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-sm shadow flex items-center justify-center gap-2 active:scale-[0.99] transition">
+            <span>🔍</span>
+            <span>تحديد اسم الأصل تلقائياً بالذكاء الاصطناعي</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Serial Number Input + Photo -->
+      <div class="space-y-2 p-3 rounded-xl bg-slate-900/60 border border-slate-700/80">
+        <label class="text-xs font-bold text-cyan-300">2. السيريال نمبر (اختياري — للابتوب، تلاجة، شاشة...)</label>
+        <div class="flex gap-2">
+          <input id="assetSerial" type="text" placeholder="اكتب رقم السيريال (S/N)..." class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-500" />
+          <button type="button" onclick="startVoice('assetSerial')" title="إدخال السيريال بالصوت" class="px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-lg">🎤</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <label class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-xs cursor-pointer active:scale-[0.98] transition">
+            <span>🏷️</span>
+            <span>تصوير ملصق السيريال</span>
+            <input type="file" id="serialCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleSerialImageSelect(event)" />
+          </label>
+          <label class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold text-xs cursor-pointer active:scale-[0.98] transition">
+            <span>🖼️</span>
+            <span>صورة السيريال من المعرض</span>
+            <input type="file" id="serialGalleryInput" accept="image/*" class="hidden" onchange="handleSerialImageSelect(event)" />
+          </label>
+        </div>
+
+        <div id="serialPreviewContainer" class="hidden relative rounded-xl overflow-hidden border border-cyan-700/60 bg-slate-950 mt-2">
+          <img id="serialImagePreview" src="" alt="معاينة صورة السيريال" class="w-full max-h-40 object-contain mx-auto" />
+          <button type="button" onclick="clearSerialImage()" class="absolute top-1.5 left-1.5 w-7 h-7 rounded-full bg-black/70 text-white text-xs font-bold flex items-center justify-center">✕</button>
+        </div>
+      </div>
+
+      <!-- Asset Name + Voice -->
+      <div class="space-y-1">
+        <label class="text-xs font-bold text-slate-300">اسم الأصل / المعدة</label>
+        <div class="flex gap-2">
+          <input id="assetName" type="text" placeholder="مثال: كرسي موظفين، لابتوب ديل، تلاجة..." class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500" />
+          <button type="button" onclick="startVoice('assetName')" title="إدخال بالصوت" class="px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-lg">🎤</button>
+        </div>
+      </div>
+
+      <!-- Quantity -->
+      <div class="flex items-center justify-between bg-slate-900/70 p-2.5 rounded-xl border border-slate-700">
+        <span class="text-xs font-bold text-slate-300">العدد</span>
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="changeQty(-1)" class="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xl">−</button>
+          <input id="assetQty" type="number" min="1" value="1" class="w-16 text-center py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-white font-bold text-base" />
+          <button type="button" onclick="changeQty(1)" class="w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xl">+</button>
+        </div>
+      </div>
+
+      <!-- Status Chips -->
+      <div class="space-y-1.5">
+        <label class="text-xs font-bold text-slate-300">حالة الأصل</label>
+        <div id="statusChips" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <button type="button" data-status="شغال ✅" onclick="selectStatus(this)" class="status-btn chip-active py-2 px-2 rounded-xl border border-slate-700 bg-slate-800 text-xs font-bold">شغال ✅</button>
+          <button type="button" data-status="محتاج صيانة ⚠️" onclick="selectStatus(this)" class="status-btn py-2 px-2 rounded-xl border border-slate-700 bg-slate-800 text-xs font-bold">صيانة ⚠️</button>
+          <button type="button" data-status="تالف ❌" onclick="selectStatus(this)" class="status-btn py-2 px-2 rounded-xl border border-slate-700 bg-slate-800 text-xs font-bold">تالف ❌</button>
+          <button type="button" data-status="ناقص قطع 🔩" onclick="selectStatus(this)" class="status-btn py-2 px-2 rounded-xl border border-slate-700 bg-slate-800 text-xs font-bold">ناقص قطع 🔩</button>
+        </div>
+      </div>
+
+      <!-- Notes + Voice -->
+      <div class="space-y-1">
+        <label class="text-xs font-bold text-slate-300">ملاحظات (اختياري)</label>
+        <div class="flex gap-2">
+          <input id="assetNotes" type="text" placeholder="الماركة، الموديل، أو أي ملاحظة..." class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500" />
+          <button type="button" onclick="startVoice('assetNotes')" title="إدخال بالصوت" class="px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-lg">🎤</button>
+        </div>
+      </div>
+
+      <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+        <input type="checkbox" id="stampCheckbox" checked class="w-4 h-4 accent-blue-600" />
+        <span>طباعة الاسم والمكان والسيريال والعدد في شريط أسفل الصورة</span>
+      </label>
+
+      <button type="button" onclick="saveAsset()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base shadow-lg active:scale-[0.99] transition">
+        ✅ حفظ الأصل
+      </button>
+    </section>
+
+    <!-- Search & Filter -->
+    <section class="glass rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <input id="searchInput" type="text" oninput="renderItems()" placeholder="ابحث باسم الأصل، السيريال، أو الملاحظات..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-blue-500" />
+      </div>
+      <div id="filterBrandChips" class="flex flex-wrap gap-1.5"></div>
+      <div id="itemsList" class="space-y-3 pt-1"></div>
+    </section>
+  </main>
+
+  <!-- Printable Report Area -->
+  <div id="printArea" class="print-only p-6"></div>
+
+  <!-- Manage Modal -->
+  <div id="manageModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 no-print">
+    <div class="glass rounded-2xl w-full max-w-md max-h-[85vh] overflow-y-auto p-4 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+        <h3 class="font-extrabold text-base text-white">إدارة الإعدادات والبراندات</h3>
+        <button onclick="closeManageModal()" class="text-slate-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+
+      <!-- Gemini API Key Setting -->
+      <div class="space-y-2 p-3 rounded-xl bg-indigo-950/50 border border-indigo-700/60">
+        <h4 class="text-xs font-bold text-indigo-300">🔍 مفتاح الذكاء الاصطناعي (Gemini API Key)</h4>
+        <p class="text-[11px] text-slate-300 leading-relaxed">
+          مطلوب مرة واحدة فقط لتشغيل زر "تحديد اسم الأصل تلقائياً بالصورة". يمكنك الحصول عليه مجاناً من Google AI Studio.
+        </p>
+        <input id="apiKeyInput" type="password" dir="ltr" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500" />
+        <div class="flex gap-2">
+          <button type="button" onclick="saveApiKey()" class="flex-1 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">حفظ المفتاح</button>
+          <button type="button" onclick="clearApiKey()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold">مسح</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-blue-400">البراندات / الأماكن</h4>
+          <button onclick="restoreDefaultBrands()" class="text-[11px] px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200">استعادة الافتراضية</button>
+        </div>
+        <div id="manageBrandsList" class="space-y-1.5"></div>
+      </div>
+
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold text-blue-400">الأقسام / الغرف</h4>
+        <div id="manageSectionsList" class="space-y-1.5"></div>
+      </div>
+
+      <div class="border-t border-slate-700 pt-3">
+        <button onclick="clearAllData()" class="w-full py-2 rounded-xl bg-rose-700/80 hover:bg-rose-600 text-white text-xs font-bold">
+          🗑️ مسح جميع البيانات من الجهاز
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 border border-slate-600 text-white text-xs font-bold shadow-xl no-print text-center max-w-[90vw]"></div>
+
+  <script>
+    const DEFAULT_BRANDS = ['Head Office', 'YOOO', 'Brass', 'Arabica', 'السنتر كيتشن', 'المخزن'];
+    const META_STORAGE_KEY = 'asset_inventory_meta_v4';
+    const API_KEY_STORAGE = 'asset_inventory_gemini_key';
+    const DB_NAME = 'AssetInventoryDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'assets';
+
+    let db = null;
+
+    let state = {
+      brands: [],
+      sections: [],
+      items: [],
+      selectedBrand: 'Head Office',
+      selectedSection: '',
+      filterBrand: 'الكل',
+      selectedStatus: 'شغال ✅'
+    };
+
+    let currentRawImage = '';
+    let currentSerialImage = '';
+
+    // -------- AI Image Recognition (Gemini Vision) --------
+    function getSavedApiKey() {
+      try { return localStorage.getItem(API_KEY_STORAGE) || ''; } catch (e) { return ''; }
+    }
+
+    function saveApiKey() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      if (!val) {
+        showToast('اكتب مفتاح API الأول');
+        return;
+      }
+      localStorage.setItem(API_KEY_STORAGE, val);
+      showToast('تم حفظ مفتاح الذكاء الاصطناعي ✅');
+    }
+
+    function clearApiKey() {
+      localStorage.removeItem(API_KEY_STORAGE);
+      document.getElementById('apiKeyInput').value = '';
+      showToast('تم مسح المفتاح');
+    }
+
+    async function identifyAssetWithAI() {
+      if (!currentRawImage) {
+        showToast('صوّر الأصل الأول');
+        return;
+      }
+      const apiKey = getSavedApiKey();
+      if (!apiKey) {
+        showToast('أضف مفتاح Gemini API من زر (إدارة) فوق');
+        openManageModal();
+        document.getElementById('apiKeyInput').focus();
+        return;
+      }
+
+      const btn = document.getElementById('aiIdentifyBtn');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span><span>جاري تحليل الصورة...</span>';
+
+      try {
+        const base64Data = currentRawImage.split(',')[1];
+        const mimeType = currentRawImage.split(';')[0].split(':')[1] || 'image/jpeg';
+
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                {
+                  text: 'أنت خبير جرد أصول ومعدات شركات ومطاعم ومكاتب. انظر للصورة وأعطني اسماً دقيقاً ومختصراً لهذا الأصل باللغة العربية (من 2 إلى 6 كلمات فقط، بدون أي شرح أو مقدمات أو علامات ترقيم، مثال: كرسي مكتب شبك دوار أو شاشة كمبيوتر ديل أو ثلاجة عرض رأسية).'
+                },
+                {
+                  inline_data: {
+                    mime_type: mimeType,
+                    data: base64Data
+                  }
+                }
+              ]
+            }]
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data?.error?.message || 'فشل الاتصال بـ Gemini API');
+        }
+
+        const suggestedName = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().replace(/^["']|["']$/g, '');
+        if (!suggestedName) {
+          throw new Error('لم يتم التعرف على اسم مناسب للصورة');
+        }
+
+        document.getElementById('assetName').value = suggestedName;
+        showToast('تم تحديد الاسم: ' + suggestedName);
+      } catch (err) {
+        showToast('تعذّر التعرف: ' + (err.message || 'تأكد من المفتاح والإنترنت'));
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    // -------- IndexedDB Helpers (High Capacity Storage) --------
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          return reject(new Error('IndexedDB غير مدعوم'));
+        }
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAllItems() {
+      return new Promise((resolve, reject) => {
+        if (!db) return resolve([]);
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const list = req.result || [];
+          list.sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0));
+          resolve(list);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbPutItem(item) {
+      return new Promise((resolve, reject) => {
+        if (!db) return reject(new Error('DB غير جاهزة'));
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbDeleteItem(id) {
+      return new Promise((resolve, reject) => {
+        if (!db) return resolve();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbClearAll() {
+      return new Promise((resolve, reject) => {
+        if (!db) return resolve();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    // -------- Metadata Storage --------
+    function loadMeta() {
+      try {
+        const saved = localStorage.getItem(META_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.brands = Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : [...DEFAULT_BRANDS];
+          state.sections = Array.isArray(parsed.sections) ? parsed.sections : [];
+          state.selectedBrand = parsed.selectedBrand || state.brands[0];
+          state.selectedSection = parsed.selectedSection || '';
+        } else {
+          state.brands = [...DEFAULT_BRANDS];
+          state.selectedBrand = 'Head Office';
+        }
+      } catch (e) {
+        state.brands = [...DEFAULT_BRANDS];
+        state.selectedBrand = 'Head Office';
+      }
+      saveMeta();
+    }
+
+    function saveMeta() {
+      try {
+        localStorage.setItem(META_STORAGE_KEY, JSON.stringify({
+          brands: state.brands,
+          sections: state.sections,
+          selectedBrand: state.selectedBrand,
+          selectedSection: state.selectedSection
+        }));
+      } catch (e) {}
+    }
+
+    async function initApp() {
+      loadMeta();
+      try {
+        await openDB();
+        state.items = await dbGetAllItems();
+      } catch (e) {
+        showToast('تعذّر فتح قاعدة البيانات IndexedDB');
+      }
+      renderChips();
+      renderItems();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    function renderChips() {
+      const brandEl = document.getElementById('brandChips');
+      brandEl.innerHTML = state.brands.map(b => `
+        <button type="button" onclick="selectBrand('${b.replace(/'/g, "\'")}')"
+          class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${state.selectedBrand === b ? 'chip-active' : 'border-slate-700 bg-slate-800 text-slate-300'}">
+          ${b}
+        </button>
+      `).join('');
+
+      const sectionEl = document.getElementById('sectionChips');
+      if (!state.sections.length) {
+        sectionEl.innerHTML = '<span class="text-xs text-slate-400">اضغط "+ إضافة قسم" لإضافة غرفة أو قسم</span>';
+      } else {
+        sectionEl.innerHTML = state.sections.map(s => `
+          <button type="button" onclick="selectSection('${s.replace(/'/g, "\'")}')"
+            class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${state.selectedSection === s ? 'chip-active' : 'border-slate-700 bg-slate-800 text-slate-300'}">
+            ${s}
+          </button>
+        `).join('');
+      }
+
+      const filterEl = document.getElementById('filterBrandChips');
+      const filters = ['الكل', ...state.brands];
+      filterEl.innerHTML = filters.map(f => `
+        <button type="button" onclick="setFilterBrand('${f.replace(/'/g, "\'")}')"
+          class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ${state.filterBrand === f ? 'chip-active' : 'border-slate-700 bg-slate-800 text-slate-300'}">
+          ${f}
+        </button>
+      `).join('');
+
+      document.getElementById('headerStats').textContent = `${state.items.length} أصل • ${state.brands.length} براند`;
+    }
+
+    function selectBrand(b) {
+      state.selectedBrand = b;
+      saveMeta();
+      renderChips();
+    }
+
+    function selectSection(s) {
+      state.selectedSection = (state.selectedSection === s) ? '' : s;
+      saveMeta();
+      renderChips();
+    }
+
+    function setFilterBrand(f) {
+      state.filterBrand = f;
+      renderChips();
+      renderItems();
+    }
+
+    function selectStatus(btn) {
+      document.querySelectorAll('.status-btn').forEach(el => el.classList.remove('chip-active'));
+      btn.classList.add('chip-active');
+      state.selectedStatus = btn.getAttribute('data-status');
+    }
+
+    function promptAddBrand() {
+      const name = prompt('اكتب اسم البراند / المكان الجديد:');
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      if (!state.brands.includes(clean)) state.brands.push(clean);
+      state.selectedBrand = clean;
+      saveMeta();
+      renderChips();
+      showToast('تمت إضافة البراند');
+    }
+
+    function promptAddSection() {
+      const name = prompt('اكتب اسم القسم / الغرفة (مثال: مكتب المدير، المطبخ، المخزن الجاف):');
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      if (!state.sections.includes(clean)) state.sections.push(clean);
+      state.selectedSection = clean;
+      saveMeta();
+      renderChips();
+      showToast('تمت إضافة القسم');
+    }
+
+    function changeQty(delta) {
+      const input = document.getElementById('assetQty');
+      const next = Math.max(1, (parseInt(input.value, 10) || 1) + delta);
+      input.value = next;
+    }
+
+    function resizeImageFile(file, maxW, quality, cb) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          cb(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleImageSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      resizeImageFile(file, 1000, 0.78, (dataUrl) => {
+        currentRawImage = dataUrl;
+        document.getElementById('imagePreview').src = currentRawImage;
+        document.getElementById('previewContainer').classList.remove('hidden');
+      });
+    }
+
+    function clearImage() {
+      currentRawImage = '';
+      document.getElementById('imagePreview').src = '';
+      document.getElementById('previewContainer').classList.add('hidden');
+      document.getElementById('cameraInput').value = '';
+      document.getElementById('galleryInput').value = '';
+    }
+
+    function handleSerialImageSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      resizeImageFile(file, 900, 0.8, (dataUrl) => {
+        currentSerialImage = dataUrl;
+        document.getElementById('serialImagePreview').src = currentSerialImage;
+        document.getElementById('serialPreviewContainer').classList.remove('hidden');
+      });
+    }
+
+    function clearSerialImage() {
+      currentSerialImage = '';
+      document.getElementById('serialImagePreview').src = '';
+      document.getElementById('serialPreviewContainer').classList.add('hidden');
+      document.getElementById('serialCameraInput').value = '';
+      document.getElementById('serialGalleryInput').value = '';
+    }
+
+    function createStampedImage(rawDataUrl, info) {
+      return new Promise((resolve) => {
+        if (!rawDataUrl) return resolve('');
+        const img = new Image();
+        img.onload = function() {
+          const barHeight = 104;
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height + barHeight;
+          const ctx = canvas.getContext('2d');
+
+          ctx.drawImage(img, 0, 0);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, img.height, canvas.width, barHeight);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.direction = 'rtl';
+          ctx.textAlign = 'right';
+          const pad = 20;
+          const fontSize1 = Math.max(18, Math.min(28, Math.round(canvas.width * 0.032)));
+          const fontSize2 = Math.max(13, Math.min(21, Math.round(canvas.width * 0.024)));
+
+          ctx.font = `bold ${fontSize1}px Cairo, Arial, sans-serif`;
+          ctx.fillText(`${info.name}  |  العدد: ${info.qty}  |  ${info.status}`, canvas.width - pad, img.height + 38);
+
+          ctx.fillStyle = '#93c5fd';
+          ctx.font = `${fontSize2}px Cairo, Arial, sans-serif`;
+          const locText = `${info.brand}${info.section ? ' - ' + info.section : ''}`;
+          const snPart = info.serial ? `  •  S/N: ${info.serial}` : '';
+          const notePart = info.notes ? `  •  ${info.notes}` : '';
+          ctx.fillText(`${locText}${snPart}${notePart}`, canvas.width - pad, img.height + 78);
+
+          resolve(canvas.toDataURL('image/jpeg', 0.8));
+        };
+        img.src = rawDataUrl;
+      });
+    }
+
+    async function saveAsset() {
+      const name = document.getElementById('assetName').value.trim();
+      const serial = document.getElementById('assetSerial').value.trim();
+      const qty = Math.max(1, parseInt(document.getElementById('assetQty').value, 10) || 1);
+      const notes = document.getElementById('assetNotes').value.trim();
+      const shouldStamp = document.getElementById('stampCheckbox').checked;
+
+      if (!name) {
+        showToast('اكتب اسم الأصل الأول');
+        document.getElementById('assetName').focus();
+        return;
+      }
+
+      const brand = state.selectedBrand || 'عام';
+      const section = state.selectedSection || '';
+      const status = state.selectedStatus || 'شغال ✅';
+      const nowTs = Date.now();
+      const nowStr = new Date(nowTs).toLocaleString('ar-EG');
+
+      let finalImage = currentRawImage;
+      if (currentRawImage && shouldStamp) {
+        finalImage = await createStampedImage(currentRawImage, { name, serial, qty, status, brand, section, notes });
+      }
+
+      const item = {
+        id: 'AST-' + nowTs + '-' + Math.floor(Math.random() * 1000),
+        createdTs: nowTs,
+        name,
+        serial,
+        serialImage: currentSerialImage || '',
+        qty,
+        brand,
+        section,
+        status,
+        notes,
+        image: finalImage,
+        createdAt: nowStr
+      };
+
+      try {
+        await dbPutItem(item);
+        state.items.unshift(item);
+        renderChips();
+        renderItems();
+
+        document.getElementById('assetName').value = '';
+        document.getElementById('assetSerial').value = '';
+        document.getElementById('assetQty').value = '1';
+        document.getElementById('assetNotes').value = '';
+        clearImage();
+        clearSerialImage();
+        showToast('تم حفظ الأصل بنجاح ✅');
+      } catch (e) {
+        showToast('حدث خطأ أثناء الحفظ: ' + (e.message || e));
+      }
+    }
+
+    async function deleteItem(id) {
+      if (!confirm('متأكد إنك عايز تحذف الأصل ده؟')) return;
+      await dbDeleteItem(id);
+      state.items = state.items.filter(i => i.id !== id);
+      renderChips();
+      renderItems();
+      showToast('تم الحذف');
+    }
+
+    function renderItems() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const list = document.getElementById('itemsList');
+
+      const filtered = state.items.filter(item => {
+        const matchBrand = (state.filterBrand === 'الكل') || (item.brand === state.filterBrand);
+        const matchQ = !q ||
+          (item.name || '').toLowerCase().includes(q) ||
+          (item.serial || '').toLowerCase().includes(q) ||
+          (item.notes || '').toLowerCase().includes(q) ||
+          (item.section || '').toLowerCase().includes(q) ||
+          (item.brand || '').toLowerCase().includes(q);
+        return matchBrand && matchQ;
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = '<div class="text-center py-6 text-slate-400 text-sm">لا توجد أصول مسجلة بعد</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(item => `
+        <div class="rounded-xl bg-slate-900/90 border border-slate-700 overflow-hidden flex flex-col">
+          ${item.image ? `<img src="${item.image}" alt="${item.name}" class="w-full max-h-56 object-contain bg-black" />` : ''}
+          <div class="p-3 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-bold text-white text-sm">${item.name}</h3>
+              <span class="px-2 py-0.5 rounded-lg bg-blue-600/30 text-blue-300 text-xs font-bold whitespace-nowrap">× ${item.qty}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">${item.brand}${item.section ? ' / ' + item.section : ''}</span>
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">${item.status || ''}</span>
+              ${item.serial ? `<span class="px-2 py-0.5 rounded bg-cyan-900/60 border border-cyan-700/50 text-cyan-200 font-bold" dir="ltr">S/N: ${item.serial}</span>` : ''}
+            </div>
+            ${item.serialImage ? `
+              <div class="mt-1.5 rounded-lg overflow-hidden border border-cyan-800/60 bg-slate-950 p-1">
+                <div class="text-[10px] text-cyan-300 mb-1">🏷️ صورة ملصق السيريال</div>
+                <img src="${item.serialImage}" alt="صورة السيريال" class="w-full max-h-32 object-contain" />
+              </div>
+            ` : ''}
+            ${item.notes ? `<p class="text-xs text-slate-300">📝 ${item.notes}</p>` : ''}
+            <div class="flex items-center justify-between pt-1 border-t border-slate-800 mt-1">
+              <span class="text-[10px] text-slate-500">${item.createdAt || ''}</span>
+              <button onclick="deleteItem('${item.id}')" class="text-xs text-rose-400 hover:text-rose-300 font-bold">حذف</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function startVoice(targetId) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('المتصفح لا يدعم الكتابة بالصوت');
+        return;
+      }
+      const recognition = new SR();
+      recognition.lang = 'ar-EG';
+      recognition.interimResults = false;
+      showToast('اتكلم دلوقتي... 🎤');
+      recognition.onresult = function(event) {
+        const text = event.results[0][0].transcript;
+        const input = document.getElementById(targetId);
+        input.value = input.value ? input.value + ' ' + text : text;
+      };
+      recognition.onerror = () => showToast('تعذّر سماع الصوت');
+      recognition.start();
+    }
+
+    function exportJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        brands: state.brands,
+        sections: state.sections,
+        items: state.items
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const a = document.createElement('a');
+      const d = new Date().toISOString().slice(0, 10);
+      a.href = URL.createObjectURL(blob);
+      a.download = `inventory_backup_${d}.json`;
+      a.click();
+      showToast('تم تنزيل نسخة JSON الاحتياطية');
+    }
+
+    function handleImportJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data.items)) {
+            showToast('ملف غير صالح');
+            return;
+          }
+          const merge = confirm('اضغط (موافق) لدمج الملف مع الجرد الحالي، أو (إلغاء) للاستبدال الكامل.');
+          if (merge) {
+            const existingIds = new Set(state.items.map(i => i.id));
+            let added = 0;
+            for (const item of data.items) {
+              if (!existingIds.has(item.id)) {
+                item.createdTs = item.createdTs || Date.now();
+                await dbPutItem(item);
+                state.items.push(item);
+                added++;
+              }
+            }
+            (data.brands || []).forEach(b => { if (!state.brands.includes(b)) state.brands.push(b); });
+            (data.sections || []).forEach(s => { if (!state.sections.includes(s)) state.sections.push(s); });
+            state.items.sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0));
+            showToast(`تم الدمج: +${added} أصل جديد`);
+          } else {
+            await dbClearAll();
+            state.brands = Array.isArray(data.brands) && data.brands.length ? data.brands : [...DEFAULT_BRANDS];
+            state.sections = Array.isArray(data.sections) ? data.sections : [];
+            state.items = [];
+            for (const item of data.items) {
+              item.createdTs = item.createdTs || Date.now();
+              await dbPutItem(item);
+              state.items.push(item);
+            }
+            state.items.sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0));
+            showToast('تم استبدال الجرد بالملف الجديد');
+          }
+          saveMeta();
+          renderChips();
+          renderItems();
+        } catch (err) {
+          showToast('تعذّر قراءة ملف JSON');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    async function exportExcelWithImages() {
+      if (!state.items.length) {
+        showToast('لا توجد أصناف للتصدير');
+        return;
+      }
+      if (typeof ExcelJS === 'undefined') {
+        showToast('تأكد من اتصال الإنترنت لتحميل مكتبة الإكسيل');
+        return;
+      }
+      showToast('جاري تجهيز ملف الإكسيل بالصور...');
+      const workbook = new ExcelJS.Workbook();
+      const ws = workbook.addWorksheet('جرد الأصول', { views: [{ rightToLeft: true }] });
+
+      ws.columns = [
+        { header: 'م', key: 'idx', width: 6 },
+        { header: 'الصورة', key: 'image', width: 20 },
+        { header: 'البراند / المكان', key: 'brand', width: 18 },
+        { header: 'القسم / الغرفة', key: 'section', width: 18 },
+        { header: 'اسم الأصل', key: 'name', width: 26 },
+        { header: 'السيريال نمبر', key: 'serial', width: 22 },
+        { header: 'صورة السيريال', key: 'serialImage', width: 20 },
+        { header: 'العدد', key: 'qty', width: 10 },
+        { header: 'الحالة', key: 'status', width: 16 },
+        { header: 'ملاحظات', key: 'notes', width: 24 },
+        { header: 'التاريخ', key: 'date', width: 20 }
+      ];
+
+      ws.getRow(1).font = { bold: true };
+      ws.getRow(1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+      state.items.forEach((item, index) => {
+        const rowNumber = index + 2;
+        const row = ws.addRow({
+          idx: index + 1,
+          image: '',
+          brand: item.brand || '',
+          section: item.section || '',
+          name: item.name || '',
+          serial: item.serial || '',
+          serialImage: '',
+          qty: item.qty || 1,
+          status: item.status || '',
+          notes: item.notes || '',
+          date: item.createdAt || ''
+        });
+        row.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+        const hasImg = item.image && item.image.startsWith('data:image');
+        const hasSnImg = item.serialImage && item.serialImage.startsWith('data:image');
+        if (hasImg || hasSnImg) {
+          row.height = 90;
+        }
+
+        if (hasImg) {
+          const imgId = workbook.addImage({
+            base64: item.image,
+            extension: 'jpeg'
+          });
+          ws.addImage(imgId, {
+            tl: { col: 1, row: rowNumber - 1 },
+            ext: { width: 120, height: 105 }
+          });
+        }
+
+        if (hasSnImg) {
+          const snImgId = workbook.addImage({
+            base64: item.serialImage,
+            extension: 'jpeg'
+          });
+          ws.addImage(snImgId, {
+            tl: { col: 6, row: rowNumber - 1 },
+            ext: { width: 120, height: 105 }
+          });
+        }
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      const d = new Date().toISOString().slice(0, 10);
+      a.href = URL.createObjectURL(blob);
+      a.download = `asset_inventory_${d}.xlsx`;
+      a.click();
+      showToast('تم تنزيل ملف Excel بالصور والسيريال ✅');
+    }
+
+    function exportPDF() {
+      if (!state.items.length) {
+        showToast('لا توجد أصناف للتصدير');
+        return;
+      }
+      const printArea = document.getElementById('printArea');
+      const grouped = {};
+      state.items.forEach(item => {
+        const key = `${item.brand || 'عام'}${item.section ? ' - ' + item.section : ''}`;
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(item);
+      });
+
+      let html = `<div style="direction:rtl;font-family:Cairo,Arial,sans-serif;">
+        <h1 style="margin:0 0 8px;">تقرير جرد الأصول والمعدات</h1>
+        <p style="margin:0 0 16px;color:#475569;">إجمالي الأصناف: ${state.items.length} | تاريخ التقرير: ${new Date().toLocaleDateString('ar-EG')}</p>`;
+
+      Object.keys(grouped).forEach(group => {
+        html += `<h2 style="background:#f1f5f9;padding:8px 12px;border-radius:6px;margin:16px 0 8px;">${group} (${grouped[group].length})</h2>`;
+        grouped[group].forEach((item, idx) => {
+          html += `<div class="print-card" style="display:flex;gap:12px;align-items:center;">
+            ${item.image ? `<img src="${item.image}" style="width:130px;height:105px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;" />` : ''}
+            ${item.serialImage ? `<img src="${item.serialImage}" style="width:110px;height:90px;object-fit:contain;border:1px solid #94a3b8;border-radius:6px;" />` : ''}
+            <div style="flex:1;">
+              <div style="font-weight:bold;font-size:15px;">${idx + 1}. ${item.name}</div>
+              <div style="font-size:13px;margin-top:4px;">العدد: <b>${item.qty}</b> | الحالة: ${item.status || ''}</div>
+              ${item.serial ? `<div style="font-size:13px;margin-top:4px;color:#0369a1;"><b>S/N:</b> ${item.serial}</div>` : ''}
+              ${item.notes ? `<div style="font-size:12px;color:#334155;margin-top:4px;">ملاحظات: ${item.notes}</div>` : ''}
+            </div>
+          </div>`;
+        });
+      });
+      html += `</div>`;
+      printArea.innerHTML = html;
+      window.print();
+    }
+
+    function openManageModal() {
+      document.getElementById('apiKeyInput').value = getSavedApiKey();
+      renderManageLists();
+      document.getElementById('manageModal').classList.remove('hidden');
+    }
+
+    function closeManageModal() {
+      document.getElementById('manageModal').classList.add('hidden');
+    }
+
+    function renderManageLists() {
+      const bList = document.getElementById('manageBrandsList');
+      bList.innerHTML = state.brands.map(b => `
+        <div class="flex items-center justify-between bg-slate-800 px-3 py-2 rounded-lg text-xs">
+          <span>${b}</span>
+          <button onclick="deleteBrand('${b.replace(/'/g, "\'")}')" class="text-rose-400 font-bold">حذف</button>
+        </div>
+      `).join('');
+
+      const sList = document.getElementById('manageSectionsList');
+      if (!state.sections.length) {
+        sList.innerHTML = '<p class="text-xs text-slate-400">لا توجد أقسام مضافة بعد</p>';
+      } else {
+        sList.innerHTML = state.sections.map(s => `
+          <div class="flex items-center justify-between bg-slate-800 px-3 py-2 rounded-lg text-xs">
+            <span>${s}</span>
+            <button onclick="deleteSection('${s.replace(/'/g, "\'")}')" class="text-rose-400 font-bold">حذف</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function deleteBrand(b) {
+      state.brands = state.brands.filter(x => x !== b);
+      if (state.selectedBrand === b) state.selectedBrand = state.brands[0] || '';
+      saveMeta();
+      renderChips();
+      renderManageLists();
+    }
+
+    function deleteSection(s) {
+      state.sections = state.sections.filter(x => x !== s);
+      if (state.selectedSection === s) state.selectedSection = '';
+      saveMeta();
+      renderChips();
+      renderManageLists();
+    }
+
+    function restoreDefaultBrands() {
+      DEFAULT_BRANDS.forEach(b => {
+        if (!state.brands.includes(b)) state.brands.push(b);
+      });
+      if (!state.selectedBrand) state.selectedBrand = 'Head Office';
+      saveMeta();
+      renderChips();
+      renderManageLists();
+      showToast('تمت استعادة البراندات الافتراضية');
+    }
+
+    async function clearAllData() {
+      if (!confirm('تحذير: سيتم مسح جميع الأصناف والصور! هل أنت متأكد؟')) return;
+      await dbClearAll();
+      state.items = [];
+      renderChips();
+      renderItems();
+      closeManageModal();
+      showToast('تم مسح جميع الأصناف');
+    }
+
+    initApp();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
