@@ -1,4 +1,4 @@
-const CACHE_NAME = 'asset-inventory-v5-ai';
+const CACHE_NAME = 'asset-inventory-v6-ai';
 const ASSETS_TO_CACHE = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (e) => {
